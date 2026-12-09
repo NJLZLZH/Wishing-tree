@@ -15,7 +15,7 @@
 
   /* ---------------- 树 ---------------- */
 
-  OT.TREE = { H: 8.8, R: 3.05, LEAVES: 98000, CLUSTERS: 96 };
+  OT.TREE = { H: 8.8, R: 3.75, LEAVES: 98000, CLUSTERS: 96 };
 
   OT.buildTree = function () {
     const H = OT.TREE.H;
@@ -27,7 +27,7 @@
     const size = [];
     const order = [];
 
-    const LAYERS = 17;      // 枝层
+    const LAYERS = 8;       // 枝层
     const SEG = 9;          // 每枝采样段
     const NEEDLES = 6;      // 枝端针叶簇
 
@@ -89,19 +89,79 @@
       }
     }
 
-    // 补齐到目标数量：树冠内部薄雾
-    while (pos.length / 3 < OT.TREE.LEAVES) {
-      const t = Math.pow(rand(), 0.75);
-      const y = t * H - H * 0.5;
-      const rMax = R * Math.pow(1 - t, 1.02) * 0.92;
+    // 每层枝裙的半径系数：层底伸出最宽，往上收进去，层与层之间那道缝就出来了
+    const TIER_BASE = 0.54;
+    const TIER_GAIN = 0.60;
+    function tierMul(u) { return TIER_BASE + TIER_GAIN * Math.pow(1 - u, 0.55); }
+
+    // 树干：露一小截，压住树底
+    const TY0 = -H * 0.5 - 0.90;
+    const TY1 = -H * 0.5 + 1.0;
+    for (let i = 0; i < 1600; i++) {
+      const y = TY0 + (TY1 - TY0) * rand();
+      const k = (y - TY0) / (TY1 - TY0);
+      const r = (0.09 + 0.09 * (1 - k)) * Math.sqrt(rand());
       const a = rand() * Math.PI * 2;
-      const r = rMax * Math.pow(rand(), 0.55);
       pushLeaf(
         Math.cos(a) * r,
-        y + rr(-0.09, 0.09),
+        y,
         Math.sin(a) * r,
-        [0.05 + t * 0.16, 0.30 + t * 0.28, 0.14 + t * 0.18],
-        rr(1.0, 2.1),
+        [0.40 + 0.08 * rand(), 0.24, 0.11],
+        rr(1.0, 2.0),
+        rand()
+      );
+    }
+
+    // 挂饰：每层枝梢上几颗暖光球，跟祝福的光分开颜色
+    const ORN = [
+      [1.00, 0.70, 0.26],
+      [1.00, 0.36, 0.34],
+      [0.56, 0.82, 1.00],
+      [1.00, 0.94, 0.66],
+      [0.88, 0.66, 1.00],
+    ];
+    for (let li = 1; li < LAYERS; li++) {
+      const cnt = 3 + Math.floor(rand() * 3);
+      for (let k = 0; k < cnt; k++) {
+        const u = rr(0.03, 0.20);
+        const t = (li + u) / LAYERS;
+        const yc = t * H - H * 0.5 - (1 - u) * 0.12;
+        const r = R * Math.pow(1 - t, 1.02) * tierMul(u) * rr(0.88, 1.03);
+        const a = rand() * Math.PI * 2;
+        const c = ORN[Math.floor(rand() * ORN.length)];
+        const n = 7 + Math.floor(rand() * 5);
+        for (let q = 0; q < n; q++) {
+          pushLeaf(
+            Math.cos(a) * r + rr(-0.06, 0.06),
+            yc + rr(-0.07, 0.07),
+            Math.sin(a) * r + rr(-0.06, 0.06),
+            c,
+            rr(3.8, 5.8),
+            0.68 + rand() * 0.32
+          );
+        }
+      }
+    }
+
+    // 补齐到目标数量：树冠内部薄雾，按枝层堆出一层层裙边
+    while (pos.length / 3 < OT.TREE.LEAVES) {
+      // 按体积分摊：越靠底部越胖，点也就越多，整棵树才不会头重脚轻
+      const t = 1 - Math.cbrt(1 - rand());
+      const li = Math.max(0, Math.min(LAYERS - 1, Math.floor(t * LAYERS)));
+      const u = Math.pow(rand(), 1.6);
+      if (u > 0.72 && rand() < 0.6) continue;     // 层顶留一道暗缝，层才分得开
+      const tt = (li + u) / LAYERS;
+      const y = tt * H - H * 0.5 - (1 - u) * 0.12;  // 层底的枝梢微微往下垂
+      const rMax = R * Math.pow(1 - tt, 1.02) * tierMul(u);
+      const a = rand() * Math.PI * 2;
+      const r = rMax * Math.pow(rand(), 0.42);
+      const skirt = Math.pow(1 - u, 2.0);            // 层底那一圈是枝梢，亮一档
+      pushLeaf(
+        Math.cos(a) * r,
+        y + rr(-0.05, 0.05),
+        Math.sin(a) * r,
+        [0.06 + tt * 0.12 + skirt * 0.06, 0.34 + tt * 0.24 + skirt * 0.16, 0.16 + tt * 0.16],
+        rr(1.0, 2.1) * (1 + skirt * 0.35),
         0.40 + rand() * 0.60
       );
     }
@@ -123,7 +183,7 @@
       uniforms: {
         uTime: { value: 0 },
         uPixel: { value: Math.min(window.devicePixelRatio || 1, 2) },
-        uGlow: { value: 1.05 },
+        uGlow: { value: 1.20 },
         uFill: { value: 0.0 },
       },
       vertexShader: `
@@ -456,7 +516,7 @@
         const r = Math.abs(rr0 * s);
         if (r < 0.08) continue;
         push(r, Math.atan2(u * rr0 * 0.5, rr0 * s * Math.cos(ph)) + (Math.cos(ph) < 0 ? Math.PI : 0),
-          rr0 * u * 0.42, 1.0, 0.96, 0.88, rr(0.55, 1.0), rr(0.8, 1.8));
+          rr0 * u * 0.42, 1.0, 0.96, 0.88, rr(0.30, 0.62), rr(0.8, 1.8));
       } else {
         /* 悬臂：对数螺旋 + 臂间星尘 */
         const dust = t > 0.86;
@@ -470,7 +530,7 @@
         const hh = (rand() + rand() + rand() - 1.5) * (0.15 + 0.032 * r) * (dust ? 2.2 : 1.0);
 
         const k = Math.min(1, (r - G.RIN) / (G.ROUT - G.RIN));
-        const br = (dust ? 0.06 : 0.50) + (dust ? 0.10 : 0.58) * (1 - k) + rand() * (dust ? 0.06 : 0.32);
+        const br = (dust ? 0.04 : 0.36) + (dust ? 0.05 : 0.42) * (1 - k) + rand() * (dust ? 0.04 : 0.26);
         push(r, th, hh,
           dust ? 0.56 : 1.0 - 0.44 * k,
           dust ? 0.70 : 0.90 - 0.10 * k,
