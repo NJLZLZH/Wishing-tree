@@ -4,9 +4,9 @@
 
 ## 效果
 
-![桌面端](shots/galaxy13.png)
+![桌面端](shots/galaxy14.png)
 
-<img src="shots/v13_m.png" width="320" alt="手机端">
+<img src="shots/v14_m.png" width="320" alt="手机端">
 
 ## 功能
 
@@ -14,7 +14,7 @@
 - 树下的粒子银河：六条螺旋悬臂，差分自转，星尘与暗尘分层
 - 银河上方的星空：独立星点层，带闪烁
 - 祝福输入：回车点亮，光点从树梢升起，计数实时更新
-- 背景音乐：Enya《Amarantine》，首次交互后自动循环播放，可静音
+- 背景音乐：Enya《We Wish You a Merry Christmas》，首次交互后自动循环播放，可静音
 - 适配桌面与手机，隐藏界面按钮可做纯观赏模式
 
 ## 技术栈

@@ -184,6 +184,8 @@
   }
 
   function updateWishes(now) {
+    /* 彩蛋进行中，飘着的祝福交给彩蛋一起收，别各自动 */
+    if (OT.GIFT && OT.GIFT.active()) return;
     for (let i = wishes.length - 1; i >= 0; i--) {
       const w = wishes[i];
       const age = now - w.t0;
@@ -293,10 +295,27 @@
   const form = document.getElementById('composer');
   const input = document.getElementById('wish');
 
+  /* 彩蛋：输入「白至」，全场粒子归心 → 亮球 → 大爆炸 → 粒子成字 */
+  let dbgEl = null;
+  function startGift() {
+    if (!OT.GIFT || OT.GIFT.active()) return;
+    /* 眼前有多少就收多少：树亮到哪儿就收到哪儿，飘着的祝福也跟着收，不凭空加点 */
+    const items = [tree.points, tree.clusters, topStar, stars, snow, galaxy];
+    for (const w of wishes) items.push(w.mesh);
+    OT.GIFT.start({ scene, camera, cam, items, dbgEl });
+  }
+
   form.addEventListener('submit', (e) => {
     e.preventDefault();
+    if (OT.GIFT && OT.GIFT.active()) { input.value = ''; return; }
     const text = input.value.trim();
     if (!text) { input.focus(); return; }
+    if (text === '白至') {   // 只认这两个字
+      input.value = '';
+      input.blur();
+      startGift();
+      return;
+    }
     if (wishes.length >= MAX_ALIVE) {
       form.classList.add('full');
       setTimeout(() => form.classList.remove('full'), 620);
@@ -370,11 +389,14 @@
     gu.uTime.value = t;
     gu.uOpacity.value = noFade ? 1 : gu.uOpacity.value + (1.0 - gu.uOpacity.value) * Math.min(1, dt * 0.55);
 
-    topStar.material.rotation = Math.sin(t * 0.4) * 0.06;
-    const s = 2.35 + Math.sin(t * 1.4) * 0.12;
-    topStar.scale.set(s, s, 1);
+    const top = 2.35 + Math.sin(t * 1.4) * 0.12;
+    if (!(OT.GIFT && OT.GIFT.active())) {
+      topStar.material.rotation = Math.sin(t * 0.4) * 0.06;
+      topStar.scale.set(top, top, 1);
+    }
 
     updateWishes(now);
+    if (OT.GIFT && OT.GIFT.active()) OT.GIFT.update(dt, t);
 
     renderer.render(scene, camera);
     requestAnimationFrame(frame);
@@ -388,6 +410,7 @@
 
   setTimeout(() => {
     input.focus();
+    if (OT.GIFT && OT.GIFT.active()) return;
     if (!qs && !qn && !qlit) addWish('愿你所愿成真', { inMs: 850, holdMs: 1200 });
   }, 900);
 
