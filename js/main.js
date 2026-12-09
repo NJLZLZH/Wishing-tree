@@ -85,12 +85,132 @@
   const FAST = new URLSearchParams(location.search).has('fast');
   const DBG = new URLSearchParams(location.search).has('dbg');
 
+  /* ---------- 愿望清单：本地存档 ---------- */
+  const WKEY = 'ot.wishes.v1';
+  let wishList = [];
+  try {
+    const raw = localStorage.getItem(WKEY);
+    const arr = raw ? JSON.parse(raw) : null;
+    if (Array.isArray(arr)) {
+      wishList = arr.filter((w) => w && typeof w.text === 'string' && w.text).slice(-400);
+    }
+  } catch (e) { wishList = []; }
+
+  function saveWishes() {
+    try { localStorage.setItem(WKEY, JSON.stringify(wishList)); } catch (e) {}
+  }
+
+  const panelEl = document.getElementById('wishPanel');
+  const maskEl = document.getElementById('wpMask');
+  const listEl = document.getElementById('wpList');
+  const sumEl = document.getElementById('wpSum');
+  const clearBtn = document.getElementById('wpClear');
+  let panelOpen = false;
+
+  function ago(ts) {
+    const m = Math.max(0, Date.now() - ts) / 60000;
+    if (m < 1) return '刚刚';
+    if (m < 60) return Math.floor(m) + ' 分钟前';
+    if (m < 1440) return Math.floor(m / 60) + ' 小时前';
+    if (m < 43200) return Math.floor(m / 1440) + ' 天前';
+    const d = new Date(ts);
+    return (d.getMonth() + 1) + ' 月 ' + d.getDate() + ' 日';
+  }
+
+  function renderList() {
+    const items = wishList.slice().sort((a, b) => b.ts - a.ts);
+    listEl.innerHTML = '';
+    if (!items.length) {
+      const li = document.createElement('li');
+      li.className = 'wp-empty';
+      li.textContent = '还没有愿望\n写下第一句，看它落进树里';
+      listEl.appendChild(li);
+      sumEl.textContent = '共 0 句';
+      clearBtn.disabled = true;
+      return;
+    }
+    clearBtn.disabled = false;
+    sumEl.textContent = '共 ' + items.length + ' 句 · 最早 ' + ago(items[items.length - 1].ts);
+    for (let i = 0; i < items.length; i++) {
+      const w = items[i];
+      const li = document.createElement('li');
+      li.className = 'wp-item';
+      li.style.animationDelay = Math.min(i, 12) * 34 + 'ms';
+      const t = document.createElement('div');
+      t.className = 'wp-item-text';
+      t.textContent = w.text;
+      const meta = document.createElement('div');
+      meta.className = 'wp-item-meta';
+      meta.textContent = ago(w.ts) + ' · 点一下再升一次';
+      li.appendChild(t);
+      li.appendChild(meta);
+      li.addEventListener('click', () => replay(w.text));
+      listEl.appendChild(li);
+    }
+  }
+
+  function openPanel() {
+    if (panelOpen) return;
+    panelOpen = true;
+    renderList();
+    panelEl.classList.add('on');
+    maskEl.classList.add('on');
+    panelEl.setAttribute('aria-hidden', 'false');
+    document.body.classList.remove('hud-off');
+  }
+
+  function closePanel() {
+    if (!panelOpen) return;
+    panelOpen = false;
+    panelEl.classList.remove('on');
+    maskEl.classList.remove('on');
+    panelEl.setAttribute('aria-hidden', 'true');
+  }
+
+  function replay(text) {
+    if (OT.GIFT && OT.GIFT.active()) { closePanel(); return; }
+    if (wishes.length >= MAX_ALIVE) return;   // 天上太挤，等一会儿再点
+    addWish(text, { ghost: true });
+    closePanel();
+  }
+
+  totalWishes = wishList.length;   // 刷新之后数字接着算
+  wcountEl.textContent = totalWishes + ' 句祝福';
+
+  wcountEl.addEventListener('click', openPanel);
+  const wpTagEl = document.getElementById('wpTag');
+  wpTagEl.addEventListener('click', openPanel);
+  wpTagEl.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openPanel(); }
+  });
+  wcountEl.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openPanel(); }
+  });
+  document.getElementById('wpClose').addEventListener('click', closePanel);
+  maskEl.addEventListener('click', closePanel);
+  clearBtn.addEventListener('click', () => {
+    if (!wishList.length) return;
+    if (!window.confirm('清空愿望清单？树上的光会跟着慢慢暗下去')) return;
+    wishList = [];
+    saveWishes();
+    totalWishes = 0;
+    wcountEl.textContent = '0 句祝福';
+    usedClusters = 0;
+    nextLit = 0;
+    fillTarget = 0;
+    renderList();
+  });
+
   // 树的"生长度"：0 空 1 满。uFill 走到哪个序号，那段点就长出来。
   const LIT0 = Math.min(1, Math.max(0, parseFloat(new URLSearchParams(location.search).get('lit') || '0') || 0));
   let fillTarget = LIT0;
   let nextLit = LIT0;   // 下一句该点亮的那一小段的起点；只增不退，几句并行也不打架
   let snapDone = false;
   const CHUNK = 1 / 60;   // 一句祝福点亮六十分之一棵树，攒够六十句才填满
+
+  // 存在本地的愿望，刷新之后树也照着亮回来
+  fillTarget = Math.max(fillTarget, Math.min(1, wishList.length * CHUNK));
+  nextLit = Math.max(nextLit, fillTarget);
 
   /* 把树的点位按落位序号分箱，好在"即将长出来的那一段"里取落点 */
   const TREE_BINS = (function () {
@@ -176,9 +296,12 @@
       litFrom, litTo, lit: false,
     });
 
-    if (!isTip) {
+    if (!isTip && !o.ghost) {
       totalWishes++;
       wcountEl.textContent = totalWishes + ' 句祝福';
+      wishList.push({ text: text.trim(), ts: Date.now() });
+      saveWishes();
+      if (panelOpen) renderList();
     }
     return true;
   }
@@ -333,6 +456,7 @@
 
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
+      if (panelOpen) { closePanel(); return; }
       document.body.classList.toggle('hud-off');
     }
   });
@@ -378,7 +502,7 @@
 
     tree.mat.uniforms.uTime.value = t;
     const uf = tree.mat.uniforms.uFill;
-    if (!snapDone) { uf.value = LIT0; snapDone = true; }   // 调试参数 ?lit= 直接给到位
+    if (!snapDone) { uf.value = fillTarget; snapDone = true; }   // 首帧直接给到存档的亮度，别从零爬
     uf.value += (fillTarget - uf.value) * Math.min(1, dt * 3.0);
     if (DBG) wcountEl.textContent = totalWishes + ' 句祝福 | fill ' + uf.value.toFixed(3) + ' → ' + fillTarget.toFixed(3) + ' | alive ' + wishes.length;
     tree.cmat.uniforms.uFill.value = uf.value;
@@ -411,15 +535,15 @@
   setTimeout(() => {
     input.focus();
     if (OT.GIFT && OT.GIFT.active()) return;
-    if (!qs && !qn && !qlit) addWish('愿你所愿成真', { inMs: 850, holdMs: 1200 });
+    if (!qs && !qn && !qlit) addWish('愿你所愿成真', { inMs: 850, holdMs: 1200, ghost: true });
   }, 900);
 
   // 调试用：?wish=某某 自动投一句
-  if (qs) setTimeout(() => { addWish(qs, { inMs: 850, holdMs: 1400 }); }, 260);
+  if (qs) setTimeout(() => { addWish(qs, { inMs: 850, holdMs: 1400, ghost: true }); }, 260);
 
   // 调试用：?n=6 连投六句，看树一点点长满
   for (let i = 0; i < qn; i++) {
-    setTimeout(() => { addWish('第' + (i + 1) + '句祝福'); }, 260 + i * 2200);
+    setTimeout(() => { addWish('第' + (i + 1) + '句祝福', { ghost: true }); }, 260 + i * 2200);
   }
 
   // 调试用：?tip=1 自动弹一次提示，方便截图
