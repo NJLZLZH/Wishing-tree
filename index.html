@@ -293,6 +293,73 @@
     .wp-head { padding: 16px 14px 8px 18px; }
     @keyframes wp-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
   }
+
+  /* ---------- 祝福卡 ---------- */
+  .shot {
+    position: fixed; left: clamp(16px, 3vw, 32px); top: calc(clamp(18px, 4vh, 42px) + 88px);
+    z-index: 5; width: 34px; height: 34px; padding: 0; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; user-select: none;
+    color: rgba(190,215,245,.5);
+    background: rgba(12,24,40,.5); border: 1px solid rgba(130,190,255,.18);
+    backdrop-filter: blur(10px);
+    transition: color .25s ease, border-color .25s ease, background .25s ease, box-shadow .4s ease;
+  }
+  .shot:hover { color: #eaf3ff; border-color: rgba(130,190,255,.45); background: rgba(20,38,62,.7); }
+  .shot svg { display: block; }
+  .shot.busy { color: #d8ecff; border-color: rgba(130,190,255,.4); box-shadow: 0 0 14px rgba(120,180,255,.22); }
+  body.hud-off .shot { opacity: 0; pointer-events: none; }
+
+  .card-mask {
+    position: fixed; inset: 0; z-index: 24;
+    background: rgba(2,6,13,.66);
+    -webkit-backdrop-filter: blur(7px); backdrop-filter: blur(7px);
+    opacity: 0; pointer-events: none; transition: opacity .34s ease;
+  }
+  .card-mask.on { opacity: 1; pointer-events: auto; }
+
+  .card-box {
+    position: fixed; inset: 0; z-index: 25;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px;
+    padding: 22px; opacity: 0; pointer-events: none; transform: scale(.985);
+    transition: opacity .38s ease, transform .42s cubic-bezier(.22,.9,.24,1);
+  }
+  .card-box.on { opacity: 1; pointer-events: auto; transform: none; }
+
+  .card-img {
+    display: block; max-height: 72vh; max-width: min(84vw, 470px);
+    border-radius: 10px; background: rgba(6,14,26,.6);
+    box-shadow: 0 30px 80px rgba(0,0,0,.72), 0 0 0 1px rgba(150,190,240,.16);
+  }
+
+  .card-acts { display: flex; align-items: center; gap: 10px; }
+  .card-save, .card-close {
+    padding: 9px 22px; border-radius: 999px; font-family: inherit;
+    font-size: 12px; letter-spacing: .12em; text-decoration: none; cursor: pointer;
+    transition: color .25s ease, border-color .25s ease, background .25s ease, filter .25s ease;
+  }
+  .card-save {
+    color: #06131f; font-weight: 600;
+    background: linear-gradient(180deg, #dcecff, #a9cdff);
+    border: 1px solid rgba(205,228,255,.75);
+    box-shadow: 0 8px 24px rgba(120,170,255,.3);
+  }
+  .card-save:hover { filter: brightness(1.07); }
+  .card-close {
+    color: rgba(200,220,245,.7); background: rgba(12,24,40,.6);
+    border: 1px solid rgba(130,190,255,.2);
+  }
+  .card-close:hover { color: #eaf3ff; border-color: rgba(130,190,255,.5); background: rgba(20,38,62,.7); }
+
+  @media (max-width: 640px) {
+    .shot {
+      left: 12px; top: 88px; width: 30px; height: 30px;
+      color: #dbe8ff; background: rgba(36,62,96,.9);
+      border: 1px solid rgba(120,175,240,.45);
+    }
+    .card-img { max-height: 64vh; max-width: calc(100vw - 44px); }
+    .card-box { gap: 16px; padding-bottom: calc(26px + env(safe-area-inset-bottom, 0px)); }
+  }
 </style>
 </head>
 <body>
@@ -301,13 +368,20 @@
 
 <button class="help" id="help" type="button" aria-label="提示">?</button>
 <button class="music" id="music" type="button" aria-label="背景音乐">♪</button>
+<button class="shot" id="shot" type="button" aria-label="生成祝福卡">
+  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <rect x="2.6" y="6.6" width="18.8" height="12.8" rx="3.2"/>
+    <path d="M8.6 6.6l1.3-2.2h4.2l1.3 2.2"/>
+    <circle cx="12" cy="13" r="3.7"/>
+  </svg>
+</button>
 <audio id="bgm" loop preload="auto">
   <source src="./audio/bgm.m4a" type="audio/mp4">
   <source src="./audio/bgm.mp3" type="audio/mpeg">
 </audio>
 
 <div class="brand">
-  <h1>祝 福 树<span class="ver">v1.6</span></h1>
+  <h1>祝 福 树<span class="ver">v1.7</span></h1>
   <p>每一句祝福，都会长成一簇光</p>
 </div>
 
@@ -334,10 +408,19 @@
   </div>
 </aside>
 
+<div class="card-mask" id="cardMask"></div>
+<div class="card-box" id="cardBox" aria-hidden="true">
+  <img class="card-img" id="cardImg" alt="祝福卡">
+  <div class="card-acts">
+    <a class="card-save" id="cardSave" download="祝福树.png">保存图片</a>
+    <button class="card-close" id="cardClose" type="button">关闭</button>
+  </div>
+</div>
+
 <script src="./vendor/three.min.js?v=20261208r"></script>
 <script src="./js/ot-tree.js?v=20261209t"></script>
 <script src="./js/ot-text.js?v=20261208s"></script>
 <script src="./js/ot-gift.js?v=20261209h"></script>
-<script src="./js/main.js?v=20261209p"></script>
+<script src="./js/main.js?v=20261209r"></script>
 </body>
 </html>

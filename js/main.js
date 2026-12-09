@@ -288,7 +288,7 @@
     lightCluster();
 
     wishes.push({
-      mesh, t0: performance.now(), tip: isTip,
+      mesh, t0: performance.now(), tip: isTip, text: text.trim(),
       phase: 'in',
       inMs: o.inMs || (FAST ? 400 : 1050),
       holdMs: o.holdMs || (FAST ? 500 : 2300),
@@ -456,10 +456,294 @@
 
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
+      const cardEl = document.getElementById('cardBox');
+      if (cardEl && cardEl.classList.contains('on')) { closeCard(); return; }
       if (panelOpen) { closePanel(); return; }
       document.body.classList.toggle('hud-off');
     }
   });
+
+  /* ---------- 祝福卡：把眼前这棵树拍成一张 3:4 的分享图 ---------- */
+  const shotBtn = document.getElementById('shot');
+  const cardMask = document.getElementById('cardMask');
+  const cardBox = document.getElementById('cardBox');
+  const cardImg = document.getElementById('cardImg');
+  const cardSave = document.getElementById('cardSave');
+  const cardClose = document.getElementById('cardClose');
+  let cardUrl = null;
+  let cardBusy = false;
+
+  const CARD_W = 1080, CARD_H = 1440;
+  const CARD_SERIF = '"Kaiti SC","KaiTi","STKaiti","Songti SC","Noto Serif SC",serif';
+  const CARD_SANS = '"Segoe UI",system-ui,-apple-system,"PingFang SC",sans-serif';
+
+  /* 四芒星：上下左右四个尖，边往里收一点 */
+  function star4(c, x, y, r) {
+    c.beginPath();
+    c.moveTo(x, y - r);
+    c.quadraticCurveTo(x + r * 0.14, y - r * 0.14, x + r, y);
+    c.quadraticCurveTo(x + r * 0.14, y + r * 0.14, x, y + r);
+    c.quadraticCurveTo(x - r * 0.14, y + r * 0.14, x - r, y);
+    c.quadraticCurveTo(x - r * 0.14, y - r * 0.14, x, y - r);
+    c.closePath();
+    c.fill();
+  }
+
+  function trackedWidth(c, text, sp) {
+    const ch = Array.from(text);
+    let w = 0;
+    for (let i = 0; i < ch.length; i++) w += c.measureText(ch[i]).width + sp;
+    return ch.length ? w - sp : 0;
+  }
+
+  /* 手动加字距，画布里的 letterSpacing 靠不住 */
+  function drawTracked(c, text, cx, y, sp) {
+    const ch = Array.from(text);
+    let x = cx - trackedWidth(c, text, sp) / 2;
+    c.textAlign = 'left';
+    for (let i = 0; i < ch.length; i++) {
+      c.fillText(ch[i], x, y);
+      x += c.measureText(ch[i]).width + sp;
+    }
+  }
+
+  function wrapText(c, text, maxW, sp) {
+    const ch = Array.from(text);
+    const lines = [];
+    let cur = '', w = 0;
+    for (let i = 0; i < ch.length; i++) {
+      const cw = c.measureText(ch[i]).width + (cur ? sp : 0);
+      if (cur && w + cw > maxW) { lines.push(cur); cur = ch[i]; w = c.measureText(ch[i]).width; }
+      else { cur += ch[i]; w += cw; }
+    }
+    if (cur) lines.push(cur);
+    return lines;
+  }
+
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+
+  /* 卡片上那句：优先取正停在半空的那句，其次清单里最后一句 */
+  function cardWishText() {
+    for (let i = wishes.length - 1; i >= 0; i--) {
+      const w = wishes[i];
+      if (!w.tip && w.text && w.phase === 'hold') return w.text;
+    }
+    if (wishList.length) return wishList[wishList.length - 1].text;
+    return '愿你所愿成真';
+  }
+
+  function paintCard(g) {
+    const now = new Date();
+    const dstr = now.getFullYear() + '.' + pad2(now.getMonth() + 1) + '.' + pad2(now.getDate());
+
+    /* 四周压暗，让字浮起来 */
+    let gr = g.createRadialGradient(CARD_W / 2, 760, 240, CARD_W / 2, 760, 1000);
+    gr.addColorStop(0, 'rgba(2,6,13,0)');
+    gr.addColorStop(1, 'rgba(2,6,13,.6)');
+    g.fillStyle = gr;
+    g.fillRect(0, 0, CARD_W, CARD_H);
+
+    gr = g.createLinearGradient(0, 0, 0, 300);
+    gr.addColorStop(0, 'rgba(2,6,13,.36)');
+    gr.addColorStop(1, 'rgba(2,6,13,0)');
+    g.fillStyle = gr;
+    g.fillRect(0, 0, CARD_W, 300);
+
+    gr = g.createLinearGradient(0, 1180, 0, CARD_H);
+    gr.addColorStop(0, 'rgba(2,6,13,0)');
+    gr.addColorStop(0.55, 'rgba(2,6,13,.5)');
+    gr.addColorStop(1, 'rgba(2,6,13,.8)');
+    g.fillStyle = gr;
+    g.fillRect(0, 1180, CARD_W, CARD_H - 1180);
+
+    /* 顶上垂一根线，末端挂一颗小星 */
+    gr = g.createLinearGradient(0, 0, 0, 64);
+    gr.addColorStop(0, 'rgba(214,232,255,0)');
+    gr.addColorStop(0.4, 'rgba(214,232,255,.3)');
+    gr.addColorStop(1, 'rgba(214,232,255,.08)');
+    g.strokeStyle = gr;
+    g.lineWidth = 1;
+    g.beginPath();
+    g.moveTo(540.5, 0);
+    g.lineTo(540.5, 64);
+    g.stroke();
+    g.fillStyle = 'rgba(255,231,192,.9)';
+    g.shadowColor = 'rgba(255,204,140,.85)';
+    g.shadowBlur = 18;
+    star4(g, 540, 78, 9);
+    g.shadowBlur = 0;
+
+    g.textBaseline = 'alphabetic';
+
+    /* 抬头 */
+    g.fillStyle = 'rgba(168,198,232,.42)';
+    g.font = '400 15px ' + CARD_SANS;
+    drawTracked(g, 'WISHING TREE  ·  ' + dstr, 540, 132, 6);
+
+    /* 主标题，两侧各一段细线 */
+    g.strokeStyle = 'rgba(200,224,255,.14)';
+    g.lineWidth = 1;
+    g.beginPath();
+    g.moveTo(300, 184.5); g.lineTo(452, 184.5);
+    g.moveTo(628, 184.5); g.lineTo(780, 184.5);
+    g.stroke();
+    g.fillStyle = 'rgba(238,246,255,.92)';
+    g.font = '400 34px ' + CARD_SERIF;
+    g.shadowColor = 'rgba(180,214,255,.35)';
+    g.shadowBlur = 16;
+    drawTracked(g, '祝 福 树', 540, 197, 4);
+    g.shadowBlur = 0;
+
+    /* 第几句 */
+    const cnt = wishList.length || totalWishes || 1;
+    g.fillStyle = 'rgba(158,188,224,.46)';
+    g.font = '400 15px ' + CARD_SANS;
+    drawTracked(g, '第 ' + cnt + ' 句祝福', 540, 240, 4);
+
+    /* 正文：一句祝福，最多两行 */
+    const text = cardWishText();
+    const size = text.length <= 7 ? 78 : (text.length <= 14 ? 64 : 56);
+    const sp = size * 0.06;
+    g.font = '400 ' + size + 'px ' + CARD_SERIF;
+    const lines = wrapText(g, text, 860, sp).slice(0, 2);
+    const lh = size * 1.34;
+    const blockH = (lines.length - 1) * lh + size;
+    const cy = 372;
+
+    const gl = g.createRadialGradient(540, cy, 30, 540, cy, 430);
+    gl.addColorStop(0, 'rgba(255,204,148,.14)');
+    gl.addColorStop(0.55, 'rgba(255,196,140,.05)');
+    gl.addColorStop(1, 'rgba(255,196,140,0)');
+    g.fillStyle = gl;
+    g.fillRect(80, cy - 330, 920, 660);
+
+    g.fillStyle = 'rgba(247,250,255,.96)';
+    g.shadowColor = 'rgba(255,196,132,.5)';
+    g.shadowBlur = 28;
+    let ty = cy - blockH / 2 + size * 0.8;
+    for (let i = 0; i < lines.length; i++) {
+      drawTracked(g, lines[i], 540, ty, sp);
+      ty += lh;
+    }
+    g.shadowBlur = 0;
+
+    /* 落款 */
+    const fb = g.createLinearGradient(0, 1322, 0, 1440);
+    fb.addColorStop(0, 'rgba(2,6,13,0)');
+    fb.addColorStop(1, 'rgba(2,6,13,.26)');
+    g.fillStyle = fb;
+    g.fillRect(0, 1322, CARD_W, 118);
+    g.fillStyle = 'rgba(158,188,224,.42)';
+    g.font = '400 14px ' + CARD_SANS;
+    drawTracked(g, 'njlzlzh.dpdns.org   ·   made by 林子涵 and 泡泡', 540, 1388, 2.5);
+
+    /* 取景框 + 四角 */
+    const IN = 30;
+    g.strokeStyle = 'rgba(212,232,255,.13)';
+    g.lineWidth = 1;
+    g.strokeRect(IN + 0.5, IN + 0.5, CARD_W - IN * 2 - 1, CARD_H - IN * 2 - 1);
+    g.strokeStyle = 'rgba(226,240,255,.4)';
+    g.beginPath();
+    const tick = 26;
+    g.moveTo(IN, IN + tick); g.lineTo(IN, IN); g.lineTo(IN + tick, IN);
+    g.moveTo(CARD_W - IN - tick, IN); g.lineTo(CARD_W - IN, IN); g.lineTo(CARD_W - IN, IN + tick);
+    g.moveTo(IN, CARD_H - IN - tick); g.lineTo(IN, CARD_H - IN); g.lineTo(IN + tick, CARD_H - IN);
+    g.moveTo(CARD_W - IN - tick, CARD_H - IN); g.lineTo(CARD_W - IN, CARD_H - IN); g.lineTo(CARD_W - IN, CARD_H - IN - tick);
+    g.stroke();
+  }
+
+  function buildCard() {
+    const cv = document.createElement('canvas');
+    cv.width = CARD_W;
+    cv.height = CARD_H;
+    const g = cv.getContext('2d');
+
+    /* 用专门的机位渲一帧：树压在下半张，上面留出天空写祝福 */
+    const pr = renderer.getPixelRatio();
+    const aspect0 = camera.aspect;
+    const pos0 = camera.position.clone();
+    const D = 21.5, cp = Math.cos(cam.pitch);
+    /* 卡片分辨率高，点相对变小、看着发干，渲的时候把点放大一点 */
+    const pxs = [];
+    const seen = [];
+    scene.traverse((o) => {
+      const u = o.material && o.material.uniforms;
+      if (!u || !u.uPixel) return;
+      if (seen.indexOf(u.uPixel) >= 0) return;
+      seen.push(u.uPixel);
+      pxs.push([u.uPixel, u.uPixel.value]);
+    });
+    renderer.setPixelRatio(1);
+    renderer.setSize(CARD_W, CARD_H, false);
+    for (let i = 0; i < pxs.length; i++) pxs[i][0].value = pxs[i][1] * 1.55;
+    camera.aspect = CARD_W / CARD_H;
+    camera.position.set(
+      Math.sin(cam.yaw) * cp * D,
+      Math.sin(cam.pitch) * D + 0.8,
+      Math.cos(cam.yaw) * cp * D
+    );
+    camera.lookAt(0, 2.04, 0);
+    camera.updateProjectionMatrix();
+    renderer.render(scene, camera);
+    g.drawImage(renderer.domElement, 0, 0, CARD_W, CARD_H);
+
+    /* 还原渲染器，下一帧画面照旧 */
+    for (let i = 0; i < pxs.length; i++) pxs[i][0].value = pxs[i][1];
+    renderer.setPixelRatio(pr);
+    camera.aspect = aspect0;
+    resize();
+    camera.position.copy(pos0);
+    camera.lookAt(0, -0.55, 0);
+
+    paintCard(g);
+    return cv;
+  }
+
+  function closeCard() {
+    if (!cardBox || !cardBox.classList.contains('on')) return;
+    cardBox.classList.remove('on');
+    cardBox.setAttribute('aria-hidden', 'true');
+    if (cardMask) cardMask.classList.remove('on');
+    setTimeout(() => {
+      if (cardBox.classList.contains('on')) return;
+      if (cardUrl) { URL.revokeObjectURL(cardUrl); cardUrl = null; }
+      if (cardImg) cardImg.removeAttribute('src');
+    }, 440);
+  }
+
+  function openCard() {
+    if (!cardBox || cardBusy) return;
+    cardBusy = true;
+    if (shotBtn) shotBtn.classList.add('busy');
+    let cv = null;
+    try { cv = buildCard(); } catch (e) { cv = null; }
+    const show = (url) => {
+      if (!url) { cardBusy = false; if (shotBtn) shotBtn.classList.remove('busy'); return; }
+      if (cardUrl) URL.revokeObjectURL(cardUrl);
+      cardUrl = url;
+      if (cardImg) cardImg.src = url;
+      if (cardSave) {
+        const d = new Date();
+        cardSave.href = url;
+        cardSave.download = '祝福树-' + d.getFullYear() + pad2(d.getMonth() + 1) + pad2(d.getDate()) + '.png';
+      }
+      if (cardMask) cardMask.classList.add('on');
+      cardBox.classList.add('on');
+      cardBox.setAttribute('aria-hidden', 'false');
+      cardBusy = false;
+      if (shotBtn) shotBtn.classList.remove('busy');
+    };
+    if (!cv) { show(null); return; }
+    if (cv.toBlob) {
+      cv.toBlob((b) => { show(b ? URL.createObjectURL(b) : cv.toDataURL('image/png')); }, 'image/png');
+    } else {
+      show(cv.toDataURL('image/png'));
+    }
+  }
+
+  if (shotBtn) shotBtn.addEventListener('click', (e) => { e.stopPropagation(); openCard(); });
+  if (cardMask) cardMask.addEventListener('click', closeCard);
+  if (cardClose) cardClose.addEventListener('click', closeCard);
 
   /* ---------- 循环 ---------- */
   let prev = performance.now();
