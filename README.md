@@ -15,9 +15,18 @@
 - 银河上方的星空：独立星点层，带闪烁
 - 祝福输入：回车点亮，光点从树梢升起，计数实时更新
 - 愿望清单：写下的祝福存在本机，点右下角「清单」翻看，点一条让它再升一次；可一键清空
+- 留言墙：点右下角「留言」，看路过的人留下的句子，也能自己留一句（最多 40 字）；留之前先问一句怎么称呼，名字会跟着这句话一起挂在墙上，下次再留自动填上回的名字。点墙上的任何一条，它就挂到你自己的树上。消息在服务端排队保存，断网时先存在本机，连上后自动补发
 - 祝福卡：点左侧相机，把最新那句祝福连同一张当日长图导出下来，3:4、可以直接保存分享
 - 背景音乐：Enya《We Wish You a Merry Christmas》，首次交互后自动循环播放，可静音
 - 适配桌面与手机，隐藏界面按钮可做纯观赏模式
+
+## 留言墙
+
+墙上没有名字的句子会显示成「路人」；留之前弹一下，问你叫什么。
+
+![留言墙](shots/v18_live.png)
+
+<img src="shots/v18_name.png" width="420" alt="署个名">
 
 ## 技术栈
 
@@ -26,6 +35,7 @@
 - [three.js](https://threejs.org/)（`vendor/three.min.js`，本地引入）
 - 原生 JavaScript，全部粒子用 `THREE.Points` + 自定义 `ShaderMaterial` 绘制
 - 加性混合（`AdditiveBlending`）做发光，`depthWrite: false` 避免粒子互相遮挡
+- 留言墙的后端是一个独立的小服务（`node:http` + JSON 文件存储），经 Cloudflare Tunnel 对外提供 `api.njlzlzh.dpdns.org`；页面本身仍是纯静态
 
 ## 目录
 
@@ -33,7 +43,8 @@
 index.html            页面结构、样式、界面交互
 js/ot-tree.js         粒子树的几何构建、银河构建、渲染
 js/ot-text.js         祝福文字的粒子化与升空
-js/main.js            场景、相机、渲染循环、交互与音频
+js/ot-wall-3.js       留言墙：读写远端留言、署名、断网排队补发
+js/main-20.js         场景、相机、渲染循环、交互与音频（每次发版换个新文件名，绕开缓存）
 vendor/three.min.js   three.js r 本地副本
 audio/                背景音乐（m4a 主用，mp3 兜底）
 ```

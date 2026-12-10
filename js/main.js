@@ -83,7 +83,6 @@
   const countEl = document.getElementById('count');
   const wcountEl = document.getElementById('wcount');
   const FAST = new URLSearchParams(location.search).has('fast');
-  const DBG = new URLSearchParams(location.search).has('dbg');
 
   /* ---------- 愿望清单：本地存档 ---------- */
   const WKEY = 'ot.wishes.v1';
@@ -151,6 +150,7 @@
 
   function openPanel() {
     if (panelOpen) return;
+    if (OT.WALL && OT.WALL.isOpen()) OT.WALL.close();
     panelOpen = true;
     renderList();
     panelEl.classList.add('on');
@@ -173,6 +173,14 @@
     addWish(text, { ghost: true });
     closePanel();
   }
+
+  // 留言墙上点一句，也挂到自己这棵树上
+  window.addEventListener('wall-pick', (e) => {
+    const t = e.detail && e.detail.text;
+    if (!t || (OT.GIFT && OT.GIFT.active())) return;
+    if (wishes.length >= MAX_ALIVE) return;
+    addWish(t, { ghost: true });
+  });
 
   totalWishes = wishList.length;   // 刷新之后数字接着算
   wcountEl.textContent = totalWishes + ' 句祝福';
@@ -285,11 +293,11 @@
     mesh.position.copy(pos);
 
     scene.add(mesh);
-    lightCluster();
+    const ci = lightCluster();
 
     wishes.push({
       mesh, t0: performance.now(), tip: isTip, text: text.trim(),
-      phase: 'in',
+      phase: 'in', cluster: ci,
       inMs: o.inMs || (FAST ? 400 : 1050),
       holdMs: o.holdMs || (FAST ? 500 : 2300),
       mergeMs: o.mergeMs || (FAST ? 6000 : 1900),
@@ -319,7 +327,9 @@
         if (age >= w.inMs) { w.phase = 'hold'; w.t0 = now; }
       } else if (w.phase === 'hold') {
         u.uProgress.value = 1;
-        if (age >= w.holdMs) { w.phase = 'merge'; w.t0 = now; }
+        if (age >= w.holdMs) {
+          w.phase = 'merge'; w.t0 = now;
+        }
       } else if (w.phase === 'merge') {
         u.uProgress.value = 1;
         const k = Math.min(1, age / w.mergeMs);
@@ -419,13 +429,12 @@
   const input = document.getElementById('wish');
 
   /* 彩蛋：输入「白至」，全场粒子归心 → 亮球 → 大爆炸 → 粒子成字 */
-  let dbgEl = null;
   function startGift() {
     if (!OT.GIFT || OT.GIFT.active()) return;
     /* 眼前有多少就收多少：树亮到哪儿就收到哪儿，飘着的祝福也跟着收，不凭空加点 */
     const items = [tree.points, tree.clusters, topStar, stars, snow, galaxy];
     for (const w of wishes) items.push(w.mesh);
-    OT.GIFT.start({ scene, camera, cam, items, dbgEl });
+    OT.GIFT.start({ scene, camera, cam, items });
   }
 
   form.addEventListener('submit', (e) => {
@@ -458,6 +467,7 @@
     if (e.key === 'Escape') {
       const cardEl = document.getElementById('cardBox');
       if (cardEl && cardEl.classList.contains('on')) { closeCard(); return; }
+      if (OT.WALL && OT.WALL.isOpen()) { OT.WALL.close(); return; }
       if (panelOpen) { closePanel(); return; }
       document.body.classList.toggle('hud-off');
     }
@@ -788,7 +798,6 @@
     const uf = tree.mat.uniforms.uFill;
     if (!snapDone) { uf.value = fillTarget; snapDone = true; }   // 首帧直接给到存档的亮度，别从零爬
     uf.value += (fillTarget - uf.value) * Math.min(1, dt * 3.0);
-    if (DBG) wcountEl.textContent = totalWishes + ' 句祝福 | fill ' + uf.value.toFixed(3) + ' → ' + fillTarget.toFixed(3) + ' | alive ' + wishes.length;
     tree.cmat.uniforms.uFill.value = uf.value;
     tree.cmat.uniforms.uTime.value = t;
     stars.material.uniforms.uTime.value = t;
@@ -812,26 +821,13 @@
 
   // 开场先自己亮一句，免得第一次进来是空的
   const params = new URLSearchParams(location.search);
-  const qs = params.get('wish');
-  const qn = parseInt(params.get('n') || '0', 10);
   const qlit = params.has('lit');
 
   setTimeout(() => {
     input.focus();
     if (OT.GIFT && OT.GIFT.active()) return;
-    if (!qs && !qn && !qlit) addWish('愿你所愿成真', { inMs: 850, holdMs: 1200, ghost: true });
+    if (!qlit) addWish('愿你所愿成真', { inMs: 850, holdMs: 1200, ghost: true });
   }, 900);
-
-  // 调试用：?wish=某某 自动投一句
-  if (qs) setTimeout(() => { addWish(qs, { inMs: 850, holdMs: 1400, ghost: true }); }, 260);
-
-  // 调试用：?n=6 连投六句，看树一点点长满
-  for (let i = 0; i < qn; i++) {
-    setTimeout(() => { addWish('第' + (i + 1) + '句祝福', { ghost: true }); }, 260 + i * 2200);
-  }
-
-  // 调试用：?tip=1 自动弹一次提示，方便截图
-  if (params.has('tip')) setTimeout(() => { addWish(TIP_TEXT, { tip: true }); }, 600);
 
   requestAnimationFrame(frame);
 })();

@@ -294,6 +294,92 @@
     @keyframes wp-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
   }
 
+  /* ---------- 留言墙 ---------- */
+  .wall-panel { z-index: 22; }
+  .wall-form {
+    display: flex; align-items: center; gap: 8px;
+    padding: 10px 16px 2px;
+  }
+  .wall-form input {
+    flex: 1; min-width: 0; height: 36px; padding: 0 14px;
+    border-radius: 999px; font-family: inherit; font-size: 13px; letter-spacing: .04em;
+    color: #eaf3ff; background: rgba(12,24,40,.72);
+    border: 1px solid rgba(130,190,255,.2); outline: none;
+    transition: border-color .25s ease, background .25s ease;
+  }
+  .wall-form input::placeholder { color: rgba(150,180,215,.42); }
+  .wall-form input:focus { border-color: rgba(150,200,255,.5); background: rgba(16,32,52,.85); }
+  .wall-form button {
+    flex: 0 0 auto; height: 36px; padding: 0 16px; border-radius: 999px; cursor: pointer;
+    font-family: inherit; font-size: 12px; letter-spacing: .1em; font-weight: 600;
+    color: #06131f; background: linear-gradient(180deg, #dcecff, #a9cdff);
+    border: 1px solid rgba(205,228,255,.75);
+    transition: filter .25s ease, opacity .25s ease;
+  }
+  .wall-form button:hover { filter: brightness(1.07); }
+  .wall-form button[disabled] { opacity: .45; cursor: default; filter: none; }
+  .wall-note {
+    min-height: 16px; padding: 8px 20px 2px;
+    font-size: 11px; letter-spacing: .06em; line-height: 1.5;
+    color: rgba(150,180,215,.5);
+  }
+  .wall-note.bad { color: rgba(255,190,175,.75); }
+  .wall-note.good { color: rgba(175,225,200,.8); }
+  .wall-panel .wp-clear:hover { color: #dcefff; border-color: rgba(130,190,255,.45); background: rgba(20,38,62,.7); }
+  .wall-panel .wp-item-meta { letter-spacing: .06em; }
+  .wall-panel .wp-list { padding-bottom: 6px; }
+
+  /* 署名的小框：留言前问一句你叫什么 */
+  .nm-mask {
+    position: fixed; inset: 0; z-index: 30; display: none;
+    align-items: center; justify-content: center; padding: 24px;
+    background: rgba(5,10,19,.62); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);
+  }
+  .nm-mask.on { display: flex; }
+  .nm-box {
+    width: min(330px, 86vw); padding: 20px 20px 16px; border-radius: 18px;
+    background: linear-gradient(180deg, rgba(18,33,53,.97), rgba(9,18,31,.98));
+    border: 1px solid rgba(130,190,255,.22);
+    box-shadow: 0 22px 60px rgba(0,10,24,.7), inset 0 1px 0 rgba(190,225,255,.08);
+    animation: nm-in .22s ease-out both;
+  }
+  @keyframes nm-in { from { opacity: 0; transform: translateY(10px) scale(.98); } to { opacity: 1; transform: none; } }
+  .nm-title { font-size: 14px; letter-spacing: .18em; color: #dcecff; text-align: center; }
+  .nm-sub { margin-top: 7px; font-size: 11px; letter-spacing: .06em; color: rgba(150,180,215,.62); text-align: center; }
+  .nm-box input {
+    width: 100%; height: 40px; margin-top: 16px; padding: 0 14px; box-sizing: border-box;
+    border-radius: 12px; font-family: inherit; font-size: 14px; letter-spacing: .08em;
+    color: #eaf3ff; background: rgba(10,20,34,.85);
+    border: 1px solid rgba(130,190,255,.24); outline: none;
+    transition: border-color .25s ease, background .25s ease;
+  }
+  .nm-box input::placeholder { color: rgba(150,180,215,.42); letter-spacing: .04em; }
+  .nm-box input:focus { border-color: rgba(150,200,255,.55); background: rgba(15,29,47,.92); }
+  .nm-btns { display: flex; gap: 9px; margin-top: 14px; }
+  .nm-btns button {
+    flex: 1; height: 38px; border-radius: 999px; cursor: pointer;
+    font-family: inherit; font-size: 12px; letter-spacing: .1em;
+    transition: filter .25s ease, color .25s ease, border-color .25s ease;
+  }
+  .nm-cancel {
+    color: rgba(175,200,228,.78); background: transparent;
+    border: 1px solid rgba(130,190,255,.22);
+  }
+  .nm-cancel:hover { color: #dcefff; border-color: rgba(130,190,255,.45); }
+  .nm-ok {
+    font-weight: 600; color: #06131f;
+    background: linear-gradient(180deg, #dcecff, #a9cdff);
+    border: 1px solid rgba(205,228,255,.75);
+  }
+  .nm-ok:hover { filter: brightness(1.07); }
+
+  @media (max-width: 640px) {
+    .wall-form { padding: 6px 12px 0; }
+    .wall-note { padding: 6px 16px 2px; }
+    .wall-panel .wp-foot { padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px)); }
+    .nm-box { padding: 18px 16px 14px; }
+  }
+
   /* ---------- 祝福卡 ---------- */
   .shot {
     position: fixed; left: clamp(16px, 3vw, 32px); top: calc(clamp(18px, 4vh, 42px) + 88px);
@@ -381,7 +467,7 @@
 </audio>
 
 <div class="brand">
-  <h1>祝 福 树<span class="ver">v1.7</span></h1>
+  <h1>祝 福 树<span class="ver">v1.8</span></h1>
   <p>每一句祝福，都会长成一簇光</p>
 </div>
 
@@ -392,7 +478,7 @@
   <button id="send" type="submit">点亮</button>
 </form>
 
-<div class="count" id="count"><span id="wcount" role="button" tabindex="0" aria-label="查看愿望清单">0 句祝福</span><span class="count-tag" id="wpTag" role="button" tabindex="0">清单</span><span class="credit">made by 林子涵 and 泡泡</span></div>
+<div class="count" id="count"><span id="wcount" role="button" tabindex="0" aria-label="查看愿望清单">0 句祝福</span><span class="count-tag" id="wpTag" role="button" tabindex="0">清单</span><span class="count-tag" id="wallTag" role="button" tabindex="0">留言</span><span class="credit">made by 林子涵 and 泡泡</span></div>
 <button class="toggle" id="toggle" type="button">隐藏界面</button>
 
 <div class="wp-mask" id="wpMask"></div>
@@ -408,7 +494,37 @@
   </div>
 </aside>
 
+<aside class="wish-panel wall-panel" id="wallPanel" aria-hidden="true">
+  <div class="wp-head">
+    <span class="wp-title">留 言 墙</span>
+    <button class="wp-close" id="wallClose" type="button" aria-label="关闭">×</button>
+  </div>
+  <ul class="wp-list" id="wallList"></ul>
+  <div class="wall-note" id="wallNote"></div>
+  <form class="wall-form" id="wallForm" autocomplete="off">
+    <input id="wallInput" type="text" maxlength="40" placeholder="给路过的人留一句…" aria-label="留言">
+    <button id="wallSend" type="submit">留下</button>
+  </form>
+  <div class="wp-foot">
+    <span class="wp-sum" id="wallSum">共 0 句</span>
+    <button class="wp-clear" id="wallReload" type="button">刷新</button>
+  </div>
+</aside>
+
+<div class="nm-mask" id="nmMask">
+  <form class="nm-box" id="nmForm" autocomplete="off">
+    <div class="nm-title">署 个 名</div>
+    <div class="nm-sub">让别人知道这句是谁留的</div>
+    <input id="nmInput" type="text" maxlength="12" placeholder="怎么称呼你…" aria-label="你的名字">
+    <div class="nm-btns">
+      <button class="nm-cancel" id="nmCancel" type="button">算了</button>
+      <button class="nm-ok" id="nmOk" type="submit">留下这句</button>
+    </div>
+  </form>
+</div>
+
 <div class="card-mask" id="cardMask"></div>
+
 <div class="card-box" id="cardBox" aria-hidden="true">
   <img class="card-img" id="cardImg" alt="祝福卡">
   <div class="card-acts">
@@ -421,6 +537,7 @@
 <script src="./js/ot-tree.js?v=20261209t"></script>
 <script src="./js/ot-text.js?v=20261208s"></script>
 <script src="./js/ot-gift.js?v=20261209h"></script>
-<script src="./js/main-17.js?v=20261209t"></script>
+<script src="./js/ot-wall-3.js?v=20261211c"></script>
+  <script src="./js/main-20.js?v=20261210d"></script>
 </body>
 </html>
