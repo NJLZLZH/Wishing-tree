@@ -6,7 +6,7 @@
 
 ![桌面端](shots/v20-desktop.png)
 
-<img src="shots/v20-wall-m.png" width="240" alt="手机端留言墙"> <img src="shots/v20-wall-d.png" width="430" alt="留言墙与一键润色"> <img src="shots/v20-card.png" width="200" alt="祝福卡">
+  <img src="shots/v20-card.png" width="200" alt="祝福卡">
 
 ## 功能
 
