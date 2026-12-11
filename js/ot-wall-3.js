@@ -23,6 +23,7 @@
   var formEl = document.getElementById('wallForm');
   var inputEl = document.getElementById('wallInput');
   var sendEl = document.getElementById('wallSend');
+  var polishEl = document.getElementById('wallPolish');
   var reloadEl = document.getElementById('wallReload');
   var tagEl = document.getElementById('wallTag');
   var nmMask = document.getElementById('nmMask');
@@ -32,8 +33,10 @@
   if (!panel || !listEl) return;
 
   var isOpen = false;
-  var loadBusy = false;   // ????
-  var sendBusy = false;   // ?????
+  var loadBusy = false;   // 正在拉列表
+  var sendBusy = false;   // 正在送留言
+  var polishBusy = false; // 正在润色
+  var polishLock = 0;     // 服务端要求两次隔 2 秒，本地也拦一下
   var items = [];
   var total = 0;
   var timer = null;
@@ -297,6 +300,37 @@
   }
 
   /* ---------- 开关面板 ---------- */
+  /* ---------- 润色：把这句朴素的话交给后端，换一句温柔点的回来 ---------- */
+  function polish() {
+    if (polishBusy || Date.now() < polishLock) return;
+    var raw = (inputEl.value || '').trim();
+    if (!raw) { note('先写一句，再让星星润一润', 'bad'); inputEl.focus(); return; }
+    polishBusy = true;
+    if (polishEl) { polishEl.disabled = true; polishEl.classList.add('on'); }
+    note('正在润色…');
+    request('/polish', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ text: raw })
+    }, 20000).then(function (out) {
+      var j = out.body || {};
+      if (out.status === 200 && j.ok && j.text) {
+        inputEl.value = j.text;
+        inputEl.focus();
+        try { inputEl.setSelectionRange(j.text.length, j.text.length); } catch (e) {}
+        note('润好了，不满意可以再点一次', 'good');
+      } else {
+        note(j.error || '润色服务打了个嗝，先这样留下吧', 'bad');
+      }
+    }, function () {
+      note('润色想得久了点，先这样留下吧', 'bad');
+    }).then(function () {
+      polishBusy = false;
+      if (polishEl) { polishEl.disabled = false; polishEl.classList.remove('on'); }
+      polishLock = Date.now() + 2200;
+    });
+  }
+
   function open() {
     if (isOpen) return;
     isOpen = true;
@@ -325,6 +359,7 @@
 
   document.getElementById('wallClose').addEventListener('click', close);
   reloadEl.addEventListener('click', function () { load(); });
+  if (polishEl) polishEl.addEventListener('click', polish);
   formEl.addEventListener('submit', function (e) { e.preventDefault(); submit(); });
 
   if (nmForm) {

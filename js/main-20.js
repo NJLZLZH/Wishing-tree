@@ -7,7 +7,7 @@
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.setSize(window.innerWidth, window.innerHeight);
-  renderer.setClearColor(0x02060d, 1);
+  renderer.setClearColor(0x040b07, 1);
   stage.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
@@ -266,6 +266,15 @@
 
   const TIP_TEXT = '写下你的祝福';
 
+  /* ---------- 第六十句：圣诞老人从树梢飞过（只放一次，刷新不复现） ---------- */
+  let santaFired = false;
+  function fireSanta() {
+    if (santaFired) return;
+    if (!(OT.SANTA && OT.SANTA.ready())) return;
+    if (OT.GIFT && OT.GIFT.active()) return;
+    if (OT.SANTA.start({ scene: scene, camera: camera, topStar: topStar })) santaFired = true;
+  }
+
   function addWish(text, opt) {
     const o = opt || {};
     const isTip = !!o.tip;
@@ -283,6 +292,8 @@
       litFrom = nextLit;
       litTo = Math.min(1, litFrom + CHUNK);
       nextLit = litTo;
+      // 正好这一句把树填满：等它落定，再请圣诞老人出来
+      if (litTo >= 0.999 && litFrom < 0.999) setTimeout(fireSanta, 1400);
     }
     const targets = sampleRange(litFrom, litTo, 1500);
 
@@ -457,7 +468,6 @@
     input.value = '';
     input.focus();
   });
-
   document.getElementById('toggle').addEventListener('click', () => {
     document.body.classList.toggle('hud-off');
     if (document.body.classList.contains('hud-off')) input.blur();
@@ -637,6 +647,14 @@
     }
     g.shadowBlur = 0;
 
+    /* 落款的上一行：圣诞艺术字 */
+    g.fillStyle = 'rgba(232,204,146,.68)';
+    g.shadowColor = 'rgba(230,201,141,.3)';
+    g.shadowBlur = 16;
+    g.font = '400 33px ' + CARD_SERIF;
+    drawTracked(g, '\u{1D4DC}\u{1D4EE}\u{1D4FB}\u{1D4FB}\u{1D502} \u{1D49E}\u{1D4F1}\u{1D4FB}\u{1D4F2}\u{1D4FC}\u{1D4FD}\u{1D4F6}\u{1D4EA}\u{1D4FC}', 540, 1300, 3.5);
+    g.shadowBlur = 0;
+
     /* 落款 */
     const fb = g.createLinearGradient(0, 1322, 0, 1440);
     fb.addColorStop(0, 'rgba(2,6,13,0)');
@@ -814,6 +832,7 @@
 
     updateWishes(now);
     if (OT.GIFT && OT.GIFT.active()) OT.GIFT.update(dt, t);
+    if (OT.SANTA && OT.SANTA.active()) OT.SANTA.update(dt, t);
 
     renderer.render(scene, camera);
     requestAnimationFrame(frame);
