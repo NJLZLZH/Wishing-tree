@@ -168,7 +168,7 @@
   }
 
   function replay(text) {
-    if (OT.GIFT && OT.GIFT.active()) { closePanel(); return; }
+    if (eggsOn()) { closePanel(); return; }
     if (wishes.length >= MAX_ALIVE) return;   // 天上太挤，等一会儿再点
     addWish(text, { ghost: true });
     closePanel();
@@ -177,7 +177,7 @@
   // 留言墙上点一句，也挂到自己这棵树上
   window.addEventListener('wall-pick', (e) => {
     const t = e.detail && e.detail.text;
-    if (!t || (OT.GIFT && OT.GIFT.active())) return;
+    if (!t || (eggsOn())) return;
     if (wishes.length >= MAX_ALIVE) return;
     addWish(t, { ghost: true });
   });
@@ -271,7 +271,7 @@
   function fireSanta() {
     if (santaFired) return;
     if (!(OT.SANTA && OT.SANTA.ready())) return;
-    if (OT.GIFT && OT.GIFT.active()) return;
+    if (eggsOn()) return;
     if (OT.SANTA.start({ scene: scene, camera: camera, topStar: topStar })) santaFired = true;
   }
 
@@ -327,7 +327,7 @@
 
   function updateWishes(now) {
     /* 彩蛋进行中，飘着的祝福交给彩蛋一起收，别各自动 */
-    if (OT.GIFT && OT.GIFT.active()) return;
+    if (eggsOn()) return;
     for (let i = wishes.length - 1; i >= 0; i--) {
       const w = wishes[i];
       const age = now - w.t0;
@@ -371,6 +371,7 @@
   /* ---------- 提示 ---------- */
   const helpBtn = document.getElementById('help');
   helpBtn.addEventListener('click', () => {
+    guideOn(true);   // 问号里除了飞一句提示，也把输入条那行小字叫出来
     if (wishes.some((w) => w.tip)) return;   // 上一个提示还在飞，别叠在一起
     addWish(TIP_TEXT, { tip: true, inMs: FAST ? 450 : 1000, holdMs: FAST ? 700 : 2100 });
   });
@@ -382,6 +383,23 @@
   let bgmOn = false;
   let fading = 0;
   bgm.volume = 0;
+
+  /* 两首轮着放：一首放完自动接下一首，一直转 */
+  const TRACKS = [
+    ['./audio/bgm.m4a?v=20261215a', './audio/bgm.mp3?v=20261215a'],
+    ['./audio/bgm2.m4a?v=20261215a', './audio/bgm2.mp3?v=20261215a'],
+  ];
+  let trackIdx = 0;
+  const canM4a = !!bgm.canPlayType('audio/mp4; codecs="mp4a.40.2"');
+
+  function loadTrack(i) {
+    trackIdx = (i + TRACKS.length) % TRACKS.length;
+    const t = TRACKS[trackIdx];
+    bgm.innerHTML = canM4a
+      ? '<source src="' + t[0] + '" type="audio/mp4">'
+      : '<source src="' + t[1] + '" type="audio/mpeg">';
+    bgm.load();
+  }
 
   function fadeIn() {
     cancelAnimationFrame(fading);
@@ -435,6 +453,14 @@
   });
   bgm.addEventListener('pause', () => { if (!bgmOn) bgm.dataset.stopped = '1'; });
 
+  /* 一首放完，换下一首接着放 */
+  bgm.addEventListener('ended', () => {
+    loadTrack(trackIdx + 1);
+    if (bgmOn) startBgm();
+  });
+
+  loadTrack(0);   // 先把第一首摆好，等用户一抬手就放
+
   /* ---------- 表单 ---------- */
   const form = document.getElementById('composer');
   const input = document.getElementById('wish');
@@ -448,15 +474,32 @@
     OT.GIFT.start({ scene, camera, cam, items });
   }
 
+  /* 彩蛋：输入「致谢人员」，粒子凝成一行行名字，整块往上滚 */
+  function startCredits() {
+    if (!OT.CREDITS || OT.CREDITS.active()) return;
+    OT.CREDITS.start({ scene, camera, cam });
+  }
+
+  /* 两个彩蛋占着场子的时候，别让别的东西插进来 */
+  function eggsOn() {
+    return !!((OT.GIFT && OT.GIFT.active()) || (OT.CREDITS && OT.CREDITS.active()));
+  }
+
   form.addEventListener('submit', (e) => {
     e.preventDefault();
-    if (OT.GIFT && OT.GIFT.active()) { input.value = ''; return; }
+    if (eggsOn()) { input.value = ''; return; }
     const text = input.value.trim();
     if (!text) { input.focus(); return; }
     if (text === '白至') {   // 只认这两个字
       input.value = '';
       input.blur();
       startGift();
+      return;
+    }
+    if (text === '致谢人员') {
+      input.value = '';
+      input.blur();
+      startCredits();
       return;
     }
     if (wishes.length >= MAX_ALIVE) {
@@ -468,6 +511,31 @@
     input.value = '';
     input.focus();
   });
+  /* 输入条上方那行轻提示：首次进来自己浮上来；点「?」也能再叫出来；只等它自己退场 */
+  const guideEl = document.getElementById('guide');
+  const GKEY = 'ot.guide.v1';
+  let guideDone = false;
+  let guideTimer = 0;
+  try { guideDone = localStorage.getItem(GKEY) === '1'; } catch (e) {}
+  function guideOff() {
+    if (guideEl) guideEl.classList.remove('on');
+    clearTimeout(guideTimer);
+    if (guideDone) return;
+    guideDone = true;
+    try { localStorage.setItem(GKEY, '1'); } catch (e) {}
+  }
+  function guideOn(force) {
+    if (!guideEl) return;
+    if (!force && guideDone) return;
+    if (document.body.classList.contains('hud-off')) return;
+    guideEl.classList.add('on');
+    clearTimeout(guideTimer);
+    guideTimer = setTimeout(guideOff, force ? 6500 : 9000);
+  }
+  if (guideEl && !guideDone) {
+    setTimeout(() => { if (!input.value.trim()) guideOn(); }, 1500);
+  }
+
   document.getElementById('toggle').addEventListener('click', () => {
     document.body.classList.toggle('hud-off');
     if (document.body.classList.contains('hud-off')) input.blur();
@@ -665,6 +733,17 @@
     g.font = '400 14px ' + CARD_SANS;
     drawTracked(g, 'njlzlzh.dpdns.org   ·   made by 林子涵 and 泡泡', 540, 1388, 2.5);
 
+    /* 落款下面压一条极细金线，两端淡出 */
+    (function () {
+      const lw = 92, lx = 540 - lw / 2, ly = 1402;
+      const lg = g.createLinearGradient(lx, 0, lx + lw, 0);
+      lg.addColorStop(0, 'rgba(230,201,141,0)');
+      lg.addColorStop(0.5, 'rgba(230,201,141,.32)');
+      lg.addColorStop(1, 'rgba(230,201,141,0)');
+      g.fillStyle = lg;
+      g.fillRect(lx, ly, lw, 1);
+    })();
+
     /* 取景框 + 四角 */
     const IN = 30;
     g.strokeStyle = 'rgba(212,232,255,.13)';
@@ -825,13 +904,14 @@
     gu.uOpacity.value = noFade ? 1 : gu.uOpacity.value + (1.0 - gu.uOpacity.value) * Math.min(1, dt * 0.55);
 
     const top = 2.35 + Math.sin(t * 1.4) * 0.12;
-    if (!(OT.GIFT && OT.GIFT.active())) {
+    if (!(eggsOn())) {
       topStar.material.rotation = Math.sin(t * 0.4) * 0.06;
       topStar.scale.set(top, top, 1);
     }
 
     updateWishes(now);
     if (OT.GIFT && OT.GIFT.active()) OT.GIFT.update(dt, t);
+    if (OT.CREDITS && OT.CREDITS.active()) OT.CREDITS.update(dt, t);
     if (OT.SANTA && OT.SANTA.active()) OT.SANTA.update(dt, t);
 
     renderer.render(scene, camera);
@@ -842,9 +922,18 @@
   const params = new URLSearchParams(location.search);
   const qlit = params.has('lit');
 
+  /* 调试：?credits 直接放彩蛋；?credits&at=6 表示从第 6 秒钉住不动 */
+  if (params.has('credits')) {
+    const at = parseFloat(params.get('at')) || 0;
+    setTimeout(() => {
+      startCredits();
+      if (at > 0 && OT.CREDITS) OT.CREDITS.freeze(at);
+    }, 400);
+  }
+
   setTimeout(() => {
     input.focus();
-    if (OT.GIFT && OT.GIFT.active()) return;
+    if (eggsOn()) return;
     if (!qlit) addWish('愿你所愿成真', { inMs: 850, holdMs: 1200, ghost: true });
   }, 900);
 

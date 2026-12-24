@@ -3,7 +3,21 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#030807">
+<meta name="description" content="一棵会记住祝福的树。在星空与银河之间写下一句祝福，回车，让它亮成圣诞树上的一盏光。">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="祝福树 Wishing Tree">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:title" content="祝福树 · 一棵会记住祝福的树">
+<meta property="og:description" content="在星空与银河之间写下一句祝福，让它亮成圣诞树上的一盏光。">
+<meta property="og:url" content="https://njlzlzh.dpdns.org/">
+<meta property="og:image" content="https://njlzlzh.dpdns.org/shots/v20-og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="星空里的粒子圣诞树与银河">
+<meta name="twitter:card" content="summary_large_image">
 <title>一棵会记住祝福的树</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCA2NCA2NCc+PHJlY3Qgd2lkdGg9JzY0JyBoZWlnaHQ9JzY0JyByeD0nMTQnIGZpbGw9JyMwMzA4MDcnLz48cGF0aCBkPSdNMzIgNmwxMyAxOWgtN2wxMSAxNWgtOGwxMSAxNkgxMmwxMS0xNmgtOGwxMS0xNWgtN3onIGZpbGw9JyM3OGQ5OWInLz48cmVjdCB4PScyOScgeT0nNTQnIHdpZHRoPSc2JyBoZWlnaHQ9JzgnIHJ4PScxJyBmaWxsPScjYTg3NjQ0Jy8+PC9zdmc+">
 <style>
   :root {
     --ink: #eef2e8;
@@ -135,6 +149,29 @@
   .composer button:active { transform: translateY(0) scale(.985); box-shadow: inset 0 2px 6px rgba(120,90,40,.3); }
   .composer button:disabled { opacity: .38; cursor: default; transform: none; box-shadow: none; filter: none; }
 
+  /* ---------- 首次进来的那行轻提示 ---------- */
+  .guide {
+    position: fixed; left: 50%; transform: translateX(-50%);
+    bottom: calc(clamp(24px, 5vh, 50px) + 84px);
+    z-index: 4; pointer-events: none; white-space: nowrap;
+    font-size: 12px; letter-spacing: .18em; text-indent: .18em;
+    color: rgba(240,220,172,.95);
+    text-shadow: 0 1px 3px rgba(0,0,0,.72), 0 0 14px rgba(0,0,0,.55), 0 0 18px rgba(230,201,141,.25);
+    opacity: 0; filter: blur(1.4px);
+    transition: opacity 1.3s ease, filter 1.3s ease;
+  }
+  .guide.on {
+    opacity: .62; filter: blur(.2px);
+    animation: guide-breath 4.8s ease-in-out infinite;
+  }
+  @keyframes guide-breath {
+    0%, 100% { opacity: .42; filter: blur(.5px); }
+    50%      { opacity: .82; filter: blur(0); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .guide.on { animation: none; opacity: .5; filter: none; }
+  }
+
   .hint { display: none; }
 
   /* ---------- 右下计数 ---------- */
@@ -148,17 +185,18 @@
   /* ---------- 通用圆形按钮 ---------- */
   .help, .music, .shot, .toggle {
     font-family: inherit; cursor: pointer; user-select: none;
-    color: rgba(230,201,141,.66);
-    background: rgba(9,20,17,.42);
-    border: 1px solid var(--gold-line);
+    color: rgba(230,201,141,.78);
+    background: rgba(9,20,17,.5);
+    border: 1px solid rgba(230,201,141,.26);
     backdrop-filter: blur(12px);
     -webkit-backdrop-filter: blur(12px);
+    box-shadow: 0 0 0 3px rgba(230,201,141,.05), inset 0 0 14px rgba(230,201,141,.05);
     transition: color .25s ease, border-color .25s ease, background .25s ease, box-shadow .3s ease;
   }
   .help:hover, .music:hover, .shot:hover, .toggle:hover {
-    color: #f7efd9; border-color: rgba(230,201,141,.46);
+    color: #f7efd9; border-color: rgba(230,201,141,.5);
     background: rgba(16,32,26,.62);
-    box-shadow: 0 0 20px -4px rgba(230,201,141,.28);
+    box-shadow: 0 0 0 3px rgba(230,201,141,.1), 0 0 20px -4px rgba(230,201,141,.32);
   }
   .help, .music, .shot {
     position: fixed; z-index: 5; width: 34px; height: 34px; padding: 0; border-radius: 50%;
@@ -167,18 +205,18 @@
   .help { left: clamp(18px, 3vw, 34px); top: clamp(20px, 4.2vh, 44px); }
   .music {
     left: clamp(18px, 3vw, 34px); top: calc(clamp(20px, 4.2vh, 44px) + 44px);
-    color: rgba(230,201,141,.4);
+    color: rgba(230,201,141,.62);
   }
   .music.on {
     color: #f7efd9; border-color: rgba(230,201,141,.5);
-    box-shadow: 0 0 18px -2px rgba(230,201,141,.34);
+    box-shadow: 0 0 0 3px rgba(230,201,141,.08), 0 0 18px -2px rgba(230,201,141,.34);
   }
   .shot {
     left: clamp(18px, 3vw, 34px); top: calc(clamp(20px, 4.2vh, 44px) + 88px);
-    color: rgba(230,201,141,.46);
+    color: rgba(230,201,141,.7);
   }
   .shot svg, .help svg, .music svg { display: block; }
-  .shot.busy { color: #f7efd9; border-color: rgba(230,201,141,.5); box-shadow: 0 0 18px -2px rgba(230,201,141,.34); }
+  .shot.busy { color: #f7efd9; border-color: rgba(230,201,141,.5); box-shadow: 0 0 0 3px rgba(230,201,141,.08), 0 0 18px -2px rgba(230,201,141,.34); }
 
   .toggle {
     position: fixed; left: clamp(18px, 3vw, 34px); bottom: clamp(24px, 5vh, 50px);
@@ -187,7 +225,7 @@
     color: rgba(230,201,141,.5);
   }
 
-  body.hud-off .brand, body.hud-off .composer, body.hud-off .hint,
+  body.hud-off .brand, body.hud-off .composer, body.hud-off .hint, body.hud-off .guide,
   body.hud-off .count, body.hud-off .toggle, body.hud-off .help,
   body.hud-off .music, body.hud-off .shot { opacity: 0; pointer-events: none; }
 
@@ -220,6 +258,10 @@
     .composer button { height: 38px; padding: 0 15px; font-size: 12px; border-radius: 9px; }
 
     .hint { display: none; }
+    .guide {
+      bottom: calc(14px + env(safe-area-inset-bottom, 0px) + 112px);
+      font-size: 11px; letter-spacing: .14em; text-indent: .14em;
+    }
 
     .count {
       left: 50%; right: auto; transform: translateX(-50%);
@@ -560,14 +602,14 @@
     <circle cx="12" cy="13" r="3.7"/>
   </svg>
 </button>
-<audio id="bgm" loop preload="auto">
-  <source src="./audio/bgm.m4a" type="audio/mp4">
-  <source src="./audio/bgm.mp3" type="audio/mpeg">
+<audio id="bgm" preload="auto">
+  <source src="./audio/bgm.m4a?v=20261215a" type="audio/mp4">
+  <source src="./audio/bgm.mp3?v=20261215a" type="audio/mpeg">
 </audio>
 
 <div class="brand">
   <div class="brand-xmas">🎅𝓜𝓮𝓻𝓻𝔂 𝓒𝓱𝓻𝓲𝓼𝓽𝓶𝓪𝓼🎄</div>
-  <h1>祝 福 树<span class="ver">v2.0</span></h1>
+  <h1>祝 福 树<span class="ver">v2.0.2</span></h1>
   <p>每一句祝福，都会长成一簇光</p>
   <div class="brand-credit">made by 林子涵 and 泡泡</div>
 </div>
@@ -578,6 +620,8 @@
   <input id="wish" type="text" maxlength="18" placeholder="写一句祝福…（回车送出）" aria-label="圣诞祝福">
   <button id="send" type="submit">点亮</button>
 </form>
+
+<div class="guide" id="guide" aria-hidden="true">写一句祝福，树会亮起来</div>
 
 <div class="count" id="count"><span id="wcount" role="button" tabindex="0" aria-label="查看愿望清单">0 句祝福</span><span class="count-tag" id="wpTag" role="button" tabindex="0">清单</span><span class="count-tag" id="wallTag" role="button" tabindex="0">留言</span><span class="credit">made by 林子涵 and 泡泡</span></div>
 <button class="toggle" id="toggle" type="button">隐藏界面</button>
@@ -652,8 +696,9 @@
 <script src="./js/ot-tree.js?v=20261213a"></script>
 <script src="./js/ot-text.js?v=20261213a"></script>
 <script src="./js/ot-gift.js?v=20261213a"></script>
+<script src="./js/ot-credits.js?v=20261212c"></script>
 <script src="./js/ot-wall-3.js?v=20261214a"></script>
 <script src="./js/ot-santa.js?v=20261213a"></script>
-<script src="./js/main-20.js?v=20261215a"></script>
+<script src="./js/main-20.js?v=20261212e"></script>
 </body>
 </html>

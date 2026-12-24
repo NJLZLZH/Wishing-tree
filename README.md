@@ -1,4 +1,4 @@
-# 祝福树 Wishing Tree v2.0
+# 祝福树 Wishing Tree v2.0.2
 
 一棵挂在夜空里的粒子圣诞树。打开页面，树在星空和银河里缓慢旋转；在输入框写一句祝福，回车，树梢就会亮起一颗属于你的光。2.0 起多了一面大家共用的留言墙：写给朋友的祝福可以留在树上，别人打开页面也看得见。
 
@@ -6,7 +6,7 @@
 
 ![桌面端](shots/v20-desktop.png)
 
-  <img src="shots/v20-card.png" width="200" alt="祝福卡">
+<img src="shots/v20-wall-m.png" width="240" alt="手机端留言墙"> <img src="shots/v20-wall-d.png" width="430" alt="留言墙与一键润色"> <img src="shots/v20-card.png" width="200" alt="祝福卡">
 
 ## 功能
 
@@ -20,7 +20,7 @@
 - 祝福卡：左下角相机把眼前这棵树拍成一张 3:4 的分享图，带上日期、第几句和落款
 - 圣诞彩带：标题上方一行淡金的 Merry Christmas，缓慢呼吸
 - 圣诞老人：偶尔驾着雪橇从画面一侧划过，撒一把星尘
-- 背景音乐：Enya《We Wish You a Merry Christmas》，首次交互后自动循环播放，可静音
+- 背景音乐：首次交互后自动循环播放，可静音（音乐文件不随仓库分发，部署时需自备）
 - 适配桌面与手机，隐藏界面按钮可做纯观赏模式
 
 ## 技术栈
@@ -41,10 +41,11 @@ js/ot-text.js         祝福文字的粒子化与升空
 js/ot-gift.js         礼物盒
 js/ot-wall-3.js       留言墙：读取、提交、润色、翻页
 js/ot-santa.js        圣诞老人掠过的动画
+js/ot-credits.js      片尾致谢粒子字幕彩蛋
 js/main-20.js         场景、相机、渲染循环、交互与音频
 vendor/three.min.js   three.js 本地副本
 img/santa.png         圣诞老人贴图
-audio/                背景音乐（m4a 主用，mp3 兜底）
+audio/                自备背景音乐（m4a 主用，mp3 兜底；不随仓库分发）
 ```
 
 ## 本地运行
@@ -79,7 +80,7 @@ node server.mjs
 
 ## 关于音频
 
-`audio/` 里的背景音乐版权归原作者所有，仅作个人站点展示使用，请勿再分发或商用。
+仓库不包含背景音乐文件。若要在本地还原站点效果，请把有合法授权的音频放到 `audio/bgm.m4a`（主用）与 `audio/bgm.mp3`（兜底）。线上站点所用音乐仅作个人展示，版权归原作者所有，请勿再分发或商用。
 
 ## 署名
 
